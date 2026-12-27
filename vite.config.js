@@ -4,6 +4,6 @@ import tailwindcss from "@tailwindcss/vite";
 
 // https://vite.dev/config/
 export default defineConfig({
-  base: "/k22-day21-react-router-ecommerce/",
+  base: "/k22-day22-react-ecommerce-hooks/",
   plugins: [react(), tailwindcss()],
 });
