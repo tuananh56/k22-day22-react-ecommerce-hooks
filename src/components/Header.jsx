@@ -1,7 +1,10 @@
 
 import { Link, NavLink } from "react-router";
+import { useCart } from "../context/CartContext";
 
 const Header = () => {
+  const { totalQuantity } = useCart();
+
   const navClass = ({ isActive }) =>
     `px-4 py-2 rounded-lg font-medium transition ${
       isActive
@@ -23,6 +26,10 @@ const Header = () => {
 
           <NavLink to="/products" className={navClass}>
             Sản phẩm
+          </NavLink>
+
+          <NavLink to="/cart" className={navClass}>
+            Giỏ hàng ({totalQuantity})
           </NavLink>
         </nav>
       </div>

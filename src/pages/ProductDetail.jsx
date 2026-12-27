@@ -1,91 +1,102 @@
 
-import { Link, useNavigate, useParams } from "react-router";
-import products from "../data/products";
+import { useEffect, useState } from "react";
+import { useParams } from "react-router";
+import { useCart } from "../context/CartContext";
 
 const ProductDetail = () => {
-  // Lấy ID từ URL
   const { productId } = useParams();
+  const { addToCart } = useCart();
 
-  // Khởi tạo hàm điều hướng
-  const navigate = useNavigate();
+  const [product, setProduct] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  // Tìm sản phẩm theo ID
-  const product = products.find(
-    (item) => item.id === Number(productId)
-  );
+  useEffect(() => {
+    const controller = new AbortController();
 
-  // Nếu không tìm thấy sản phẩm
-  if (!product) {
+    const fetchProduct = async () => {
+      try {
+        setLoading(true);
+        setError("");
+        setProduct(null);
+
+        const response = await fetch(
+          `https://dummyjson.com/products/${productId}`,
+          { signal: controller.signal }
+        );
+
+        if (!response.ok) {
+          throw new Error("Không tìm thấy sản phẩm.");
+        }
+
+        const data = await response.json();
+        setProduct(data);
+      } catch (err) {
+        if (err.name !== "AbortError") {
+          setError(err.message || "Không thể tải sản phẩm.");
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchProduct();
+
+    return () => controller.abort();
+  }, [productId]);
+
+  if (loading) {
+    return <p className="py-20 text-center">Đang tải chi tiết sản phẩm...</p>;
+  }
+
+  if (error) {
     return (
-      <div className="bg-white shadow-sm p-10 rounded-2xl text-center">
-        <h1 className="mb-3 font-bold text-red-600 text-2xl">
-          Sản phẩm không tồn tại!
-        </h1>
-
-        <p className="mb-6 text-gray-500">
-          Sản phẩm bạn đang tìm kiếm không có trong cửa hàng.
-        </p>
-
-        <Link
-          to="/products"
-          className="inline-block bg-blue-600 hover:bg-blue-700 px-6 py-3 rounded-lg text-white"
-        >
-          Quay lại danh sách
-        </Link>
+      <div className="py-20 text-center">
+        <p className="text-red-600">{error}</p>
       </div>
     );
   }
 
+  if (!product) {
+    return <p>Không có dữ liệu sản phẩm.</p>;
+  }
+
   return (
-    <section>
-      {/* Nút quay lại */}
-      <button
-        onClick={() => navigate("/products")}
-        className="hover:bg-gray-100 mb-6 px-5 py-2 border border-gray-300 rounded-lg transition"
-      >
-        ← Quay lại danh sách
-      </button>
+    <section className="gap-8 grid md:grid-cols-2">
+      <div className="bg-white p-6 rounded-xl">
+        <img
+          src={product.thumbnail}
+          alt={product.title}
+          className="mx-auto w-full max-h-96 object-contain"
+        />
+      </div>
 
-      {/* Thông tin sản phẩm */}
-      <div className="grid grid-cols-1 md:grid-cols-2 bg-white shadow-sm rounded-2xl overflow-hidden">
-        <div>
-          <img
-            src={product.image}
-            alt={product.name}
-            className="w-full h-full min-h-80 object-cover"
-          />
-        </div>
+      <div>
+        <p className="mb-2 text-gray-500">{product.category}</p>
 
-        <div className="p-8 md:p-10">
-          <span className="inline-block bg-blue-100 mb-4 px-3 py-1 rounded-full text-blue-600 text-sm">
-            {product.category}
-          </span>
+        <h1 className="mb-4 font-bold text-gray-900 text-3xl">
+          {product.title}
+        </h1>
 
-          <h1 className="mb-5 font-bold text-gray-900 text-3xl">
-            {product.name}
-          </h1>
+        <p className="mb-4 font-bold text-blue-600 text-2xl">
+          {new Intl.NumberFormat("en-US", {
+            style: "currency",
+            currency: "USD",
+          }).format(product.price)}
+        </p>
 
-          <p className="mb-6 font-bold text-red-600 text-2xl">
-            {product.price.toLocaleString("vi-VN")} ₫
-          </p>
+        <p className="mb-6 text-gray-600">
+          {product.description}
+        </p>
 
-          <div className="pt-5 border-gray-200 border-t">
-            <h2 className="mb-2 font-semibold text-lg">
-              Mô tả sản phẩm
-            </h2>
-
-            <p className="text-gray-600 leading-relaxed">
-              {product.description}
-            </p>
-          </div>
-
-          <button
-            onClick={() => navigate("/products")}
-            className="bg-blue-600 hover:bg-blue-700 mt-8 py-3 rounded-lg w-full font-semibold text-white transition"
-          >
-            Tiếp tục mua sắm
-          </button>
-        </div>
+        <button
+          onClick={() => addToCart(product)}
+          className="bg-blue-600 hover:bg-blue-700 px-6 py-3 rounded-lg font-medium text-white"
+        >
+          Thêm vào giỏ hàng
+        </button>
       </div>
     </section>
   );

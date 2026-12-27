@@ -1,18 +1,65 @@
 
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
-import products from "../data/products";
 import ProductCard from "../components/ProductCard";
+
+const API_URL = "https://dummyjson.com/products";
 
 const Products = () => {
   const [searchParams, setSearchParams] = useSearchParams();
 
-  // Lấy dữ liệu từ URL
+  // State quản lý dữ liệu API
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [retryCount, setRetryCount] = useState(0);
+
+  // Lấy dữ liệu tìm kiếm từ URL
   const keyword = searchParams.get("keyword") || "";
   const category = searchParams.get("category") || "all";
 
+  // Gọi API bằng useEffect
+  useEffect(() => {
+    const controller = new AbortController();
+
+    const fetchProducts = async () => {
+      try {
+        setLoading(true);
+        setError("");
+
+        const response = await fetch(API_URL, {
+          signal: controller.signal,
+        });
+
+        if (!response.ok) {
+          throw new Error("Không thể tải danh sách sản phẩm.");
+        }
+
+        const data = await response.json();
+
+        setProducts(data.products || []);
+      } catch (err) {
+        if (err.name !== "AbortError") {
+          setError(err.message || "Đã xảy ra lỗi khi tải sản phẩm.");
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchProducts();
+
+    // Hủy request khi component unmount
+    return () => {
+      controller.abort();
+    };
+  }, [retryCount]);
+
   // Tìm kiếm và lọc sản phẩm
   const filteredProducts = products.filter((product) => {
-    const matchKeyword = product.name
+    const matchKeyword = product.title
       .toLowerCase()
       .includes(keyword.trim().toLowerCase());
 
@@ -22,7 +69,10 @@ const Products = () => {
     return matchKeyword && matchCategory;
   });
 
-  // Cập nhật từ khóa, giữ nguyên category
+  // Lấy danh sách danh mục từ API
+  const categories = [...new Set(products.map((product) => product.category))];
+
+  // Cập nhật từ khóa trên URL
   const handleSearch = (value) => {
     const newParams = new URLSearchParams(searchParams);
 
@@ -35,7 +85,7 @@ const Products = () => {
     setSearchParams(newParams);
   };
 
-  // Cập nhật category, giữ nguyên keyword
+  // Cập nhật danh mục trên URL
   const handleCategory = (value) => {
     const newParams = new URLSearchParams(searchParams);
 
@@ -47,6 +97,33 @@ const Products = () => {
 
     setSearchParams(newParams);
   };
+
+  // Trạng thái loading
+  if (loading) {
+    return (
+      <div className="py-20 text-center">
+        <p className="font-medium text-gray-600 text-lg">
+          Đang tải sản phẩm...
+        </p>
+      </div>
+    );
+  }
+
+  // Trạng thái lỗi
+  if (error) {
+    return (
+      <div className="py-20 text-center">
+        <p className="mb-4 text-red-600">{error}</p>
+
+        <button
+          onClick={() => setRetryCount((prev) => prev + 1)}
+          className="bg-blue-600 hover:bg-blue-700 px-5 py-2 rounded-lg text-white"
+        >
+          Thử lại
+        </button>
+      </div>
+    );
+  }
 
   return (
     <section>
@@ -74,9 +151,12 @@ const Products = () => {
           className="bg-white px-4 py-3 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500"
         >
           <option value="all">Tất cả danh mục</option>
-          <option value="electronics">Điện tử</option>
-          <option value="fashion">Thời trang</option>
-          <option value="accessories">Phụ kiện</option>
+
+          {categories.map((item) => (
+            <option key={item} value={item}>
+              {item}
+            </option>
+          ))}
         </select>
       </div>
 
@@ -88,7 +168,14 @@ const Products = () => {
       {filteredProducts.length > 0 ? (
         <div className="gap-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
           {filteredProducts.map((product) => (
-            <ProductCard key={product.id} product={product} />
+            <ProductCard
+              key={product.id}
+              product={{
+                ...product,
+                name: product.title,
+                image: product.thumbnail,
+              }}
+            />
           ))}
         </div>
       ) : (
@@ -96,6 +183,7 @@ const Products = () => {
           <h2 className="font-semibold text-gray-700 text-xl">
             Không tìm thấy sản phẩm phù hợp
           </h2>
+
           <p className="mt-2 text-gray-500">
             Hãy thử từ khóa hoặc danh mục khác.
           </p>
